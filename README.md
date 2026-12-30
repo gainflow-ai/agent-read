@@ -1,12 +1,16 @@
 # agent-read
 
-An Agent Skill and tiny zero-Playwright CLI that gives Claude Code, Codex, Cursor, Antigravity, Gemini CLI, and OpenCode three practical web capabilities without downloading a 350 MB Chromium binary or bloating your MCP context window:
+Out of the box, coding agents in the terminal (Claude Code, Codex CLI, Cursor, OpenCode) have three bad options for reading the web:
 
-1. **Token-lean live web reading (`read`):** tries plain HTTP first (~165 ms), strips boilerplate to cut 70–95% of HTML tokens, and automatically escalates to your machine's existing Chrome, Chromium, Brave, Edge, Lightpanda, or Moli over raw CDP when a page returns an empty SPA shell.
-2. **One-shot `localhost` inspection (`inspect`):** renders a local or staging URL over raw CDP and returns rendered Markdown, `console.error` / uncaught JS exceptions, and failed `4xx`/`5xx` network requests in one compact ~1–2k token report.
-3. **HTTP vs. browser auditing (`audit`):** compares plain HTTP against real browser rendering across a list of URLs or a `sitemap.xml` so you know which pages do not need a headless browser at all.
+- **Built-in `WebFetch`:** plain HTTP only (returns an empty `<div id="root">` on JS SPAs like Swagger, `crates.io`, or React apps), cannot access `localhost`, and often summarizes or truncates pages with a smaller model, dropping code snippets.
+- **`curl`:** dumps 150 KB of noisy HTML into the context window and burns tokens on navbars, scripts, and footers.
+- **Playwright MCP:** downloads ~350 MB of Chromium, injects browser tool schemas into every turn, takes 5+ tool calls, and returns 20–40k-token accessibility trees even for a simple docs page or a quick `localhost` check.
 
-Zero API key required for local use. Works on `localhost` and private networks.
+`agent-read` is an **Agent Skill + tiny zero-Playwright CLI** (4 small JS dependencies, zero API key, zero account) that gives your coding agent three practical capabilities right away:
+
+1. **Check `localhost:3000` in ~1 second (`inspect`):** renders a local or staging route using the Chrome/Brave/Edge already on your machine and returns rendered Markdown, every `console.error` / uncaught JS exception, and every failed `4xx`/`5xx` API request in ~1–2k tokens.
+2. **Read live docs and JS SPAs without burning context (`read`):** tries plain HTTP first (~165 ms), strips boilerplate to cut **70–95% of HTML tokens**, and automatically escalates over raw WebSocket CDP to your local Chrome, Brave, Edge, Lightpanda, or Moli when a page returns an empty SPA shell.
+3. **Measure which pages even need a browser (`audit`):** runs plain HTTP vs. local browser rendering across a list of URLs or a `sitemap.xml` so you see word recall, latency difference, and where you are wasting time or money on headless browsers.
 
 ## Install as an Agent Skill
 
@@ -14,37 +18,19 @@ Zero API key required for local use. Works on `localhost` and private networks.
 npx skills add gainflow-ai/agent-read
 ```
 
-Works with Claude Code, Codex, Cursor, Antigravity, Gemini CLI, OpenCode, and any agent that reads `SKILL.md`. Unlike heavy browser MCP servers that inject dozens of tool schemas into every turn, the skill stays dormant (~30 tokens in the index) until your agent needs to read a page or inspect `localhost`.
+Works with Claude Code, Codex, Cursor, Antigravity, Gemini CLI, OpenCode, and any agent that reads `SKILL.md`. Unlike browser MCP servers that load tool schemas on every turn, the skill stays ~30 tokens in the index until your agent actually needs to read a page or inspect `localhost`.
 
 ## What your agent can do with it
 
-### 1. Read docs and JS SPAs without burning context
+### 1. Inspect `localhost` in one shot (Markdown + console errors + failed API requests)
 
-```bash
-npx -y agent-read https://crates.io/crates/tokio
-```
-
-Plain HTTP runs first (with `Accept: text/markdown, text/html`), so static docs, SSR pages, and Markdown-native endpoints finish in ~150–300 ms with zero browser processes. Pure client-rendered SPAs automatically escalate to your local browser over raw WebSocket CDP:
-
-```text
-[agent-read] tier=chrome status=200 2240ms | ~2,645 tokens (from ~131,800 raw, -98%) | escalated: noscript_js_required
-```
-
-Reading several pages at once? Save them to disk so the agent reads only a compact summary table instead of dumping 50k tokens into chat:
-
-```bash
-npx -y agent-read https://react.dev/learn https://vite.dev/guide/ https://crates.io/crates/tokio --out /tmp/docs
-```
-
-### 2. Inspect `localhost` in one shot (Markdown + console errors + failed requests)
-
-Ask your agent to check a local route after editing frontend code:
+After editing frontend code, ask your agent to verify a local route instead of spinning up Playwright MCP:
 
 ```bash
 npx -y agent-read inspect http://localhost:3000/pricing
 ```
 
-Output:
+Output (~1–2k tokens, ~1 second, using your existing Chrome):
 
 ```markdown
 # Inspect: http://localhost:3000/pricing
@@ -64,9 +50,27 @@ Output:
 ...
 ```
 
+### 2. Read docs and JS SPAs without empty shells or context bloat
+
+```bash
+npx -y agent-read https://crates.io/crates/tokio
+```
+
+Plain HTTP runs first (with `Accept: text/markdown, text/html`), so static docs, SSR pages, and Markdown-native endpoints finish in ~150–300 ms with zero browser processes. Client-rendered SPAs automatically escalate over raw WebSocket CDP:
+
+```text
+[agent-read] tier=chrome status=200 2240ms | ~2,645 tokens (from ~131,800 raw, -98%) | escalated: noscript_js_required
+```
+
+Reading multiple pages? Write them to disk so the agent reads a compact summary table instead of dumping 50k tokens into chat:
+
+```bash
+npx -y agent-read https://react.dev/learn https://vite.dev/guide/ https://crates.io/crates/tokio --out /tmp/docs
+```
+
 ### 3. Audit whether a site even needs a headless browser
 
-Born directly from our [8-engine real-web browser benchmark](https://github.com/gainflow-ai/real-web-browser-benchmark), where 23 of 30 public pages did not need a browser:
+Built directly out of our [8-engine real-web browser benchmark](https://github.com/gainflow-ai/real-web-browser-benchmark), where 23 of 30 public pages did not need a browser:
 
 ```bash
 npx -y agent-read audit https://docs.python.org/3/library/asyncio.html \
@@ -90,7 +94,7 @@ Real output:
 | BROWSER | 431 ms | 1813 ms | 5% | ~382 | https://quotes.toscrape.com/js/ | low_content_script_heavy:7w |
 ```
 
-You can also pass a `sitemap.xml` URL, a text file of URLs, or a JSON array (`--limit 30`).
+Accepts direct URLs, a `sitemap.xml` URL, a newline-delimited URL file, or a JSON list (`--limit 30`).
 
 ## Verified on the 30-page live benchmark corpus
 
@@ -104,8 +108,8 @@ Tested on all 30 live public URLs from [`gainflow-ai/real-web-browser-benchmark`
 
 ## How it works
 
-1. **Zero Playwright, zero browser download:** only 4 small pure-JS runtime dependencies (`linkedom`, `turndown`, `turndown-plugin-gfm`, `ws`). Connects directly over raw Chrome DevTools Protocol WebSockets to the Chrome, Chromium, Brave, Edge, Lightpanda, or Moli binary already on your machine. Run `npx -y agent-read engines` to check what was detected.
-2. **Fresh browser context per page:** when reading multiple SPA pages or running `audit`, one local browser process is reused with an isolated `Target.createBrowserContext` per page (or a fresh CDP connection per page for Lightpanda) so memory stays flat and processes are always cleaned up on exit.
+1. **Zero Playwright, zero 350 MB browser download:** 4 small pure-JS runtime dependencies (`linkedom`, `turndown`, `turndown-plugin-gfm`, `ws`). Connects directly over raw Chrome DevTools Protocol WebSockets to Chrome, Chromium, Brave, Edge, Lightpanda, or Moli already installed on your machine. Run `npx -y agent-read engines` to inspect what was detected.
+2. **Fresh browser context per page:** when reading multiple SPA pages or running `audit`, one local browser process is reused with an isolated `Target.createBrowserContext` per page (or a fresh CDP connection per page for Lightpanda) so memory stays flat and processes are always torn down on exit.
 3. **Five transparent SPA/JS detection rules** (`src/js-detector.ts`):
    - `http_status_*`: HTTP `403`, `429`, `503`, empty body, or transport error.
    - `noscript_js_required`: `<noscript>` or thin body explicitly asking to enable JavaScript.
@@ -138,14 +142,14 @@ Options:
 ```
 
 Environment overrides:
-- `AGENT_READ_CHROME_PATH` — custom Chrome/Chromium/Brave/Edge executable path
-- `AGENT_READ_LIGHTPANDA_PATH` — custom Lightpanda binary path
-- `AGENT_READ_MOLI_PATH` — custom Moli binary path
-- `AGENT_READ_ENGINE` — default engine (`auto`, `chrome`, `lightpanda`, `moli`)
+- `AGENT_READ_CHROME_PATH`: custom Chrome/Chromium/Brave/Edge executable path
+- `AGENT_READ_LIGHTPANDA_PATH`: custom Lightpanda binary path
+- `AGENT_READ_MOLI_PATH`: custom Moli binary path
+- `AGENT_READ_ENGINE`: default engine (`auto`, `chrome`, `lightpanda`, `moli`)
 
 ## Optional hosted cloud mode (`--cloud`)
 
-Local execution covers single pages, small batches, and `localhost` with zero account needed. When you are inside a minimal container without a local browser, or need shared caching, large crawls, scheduled change monitoring, or web search, set `GAINFLOW_API_KEY` ([get a key](https://app.gainflow.ai/api-keys)) and pass `--cloud`:
+Local mode covers single pages, small batches, and `localhost` with zero account needed. When you are inside a minimal container without a local browser, or need shared caching, large crawls, scheduled change monitoring, or web search, set `GAINFLOW_API_KEY` ([get a key](https://app.gainflow.ai/api-keys)) and pass `--cloud`:
 
 ```bash
 export GAINFLOW_API_KEY=...
