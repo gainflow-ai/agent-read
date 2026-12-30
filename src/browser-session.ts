@@ -75,6 +75,7 @@ function buildSpawnArgs(browser: DetectedBrowser, port: number, userDataDir: str
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-gpu",
+    "--disable-dev-shm-usage",
     "--disable-extensions",
     "--disable-background-networking",
     "--disable-sync",
@@ -83,7 +84,8 @@ function buildSpawnArgs(browser: DetectedBrowser, port: number, userDataDir: str
     "--window-size=1280,720",
     "about:blank",
   ];
-  if (process.platform === "linux" && typeof process.getuid === "function" && process.getuid() === 0) {
+  const isRoot = typeof process.getuid === "function" && process.getuid() === 0;
+  if (process.platform === "linux" && (isRoot || Boolean(process.env.CI))) {
     args.push("--no-sandbox");
   }
   return args;

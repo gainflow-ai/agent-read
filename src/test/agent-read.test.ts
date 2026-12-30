@@ -67,7 +67,7 @@ test("computeRecall measures token overlap accurately", () => {
   assert.equal(computeRecall("alpha beta gamma delta", ""), 0);
 });
 
-test("end-to-end localhost read, SPA escalation, inspect, and audit", async (t) => {
+test("end-to-end localhost read, SPA escalation, inspect, and audit", { timeout: 30_000 }, async (t) => {
   const browsers = detectAvailableBrowsers();
   if (browsers.length === 0) {
     t.skip("No local browser available in this environment");
@@ -151,6 +151,7 @@ test("end-to-end localhost read, SPA escalation, inspect, and audit", async (t) 
     assert.equal(audit.httpSufficient, 1);
     assert.equal(audit.needsBrowser, 1);
   } finally {
+    server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
