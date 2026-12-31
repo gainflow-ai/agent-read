@@ -16,6 +16,8 @@ export interface BrowserRenderResult {
   failedRequests: FailedRequest[];
 }
 
+const DEFAULT_SETTLE_MS = 5_000;
+
 function getFreePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
@@ -143,7 +145,7 @@ export class LocalBrowserSession {
   ): Promise<BrowserRenderResult> {
     if (!this.proc || !this.wsUrl) await this.start();
     const timeoutMs = options.timeoutMs ?? 20_000;
-    const waitMs = options.waitMs ?? 1_500;
+    const waitMs = options.waitMs ?? DEFAULT_SETTLE_MS;
     const t0 = performance.now();
 
     // Lightpanda allows one context per CDP connection, so use a fresh WebSocket per page.
@@ -340,6 +342,7 @@ export class LocalBrowserSession {
           await new Promise((r) => setTimeout(r, 120));
         }
       } else {
+        // Leaves as soon as API calls are done; the cap only matters for slow backends and polling pages.
         const settleDeadline = Date.now() + waitMs;
         const minSettleUntil = Date.now() + Math.min(350, waitMs);
         while (Date.now() < settleDeadline) {

@@ -100,7 +100,7 @@ export async function auditUrls(
       try {
         const rendered = await session.renderPage(url, {
           timeoutMs: options.timeoutMs ?? 20_000,
-          waitMs: options.waitMs ?? 1_500,
+          waitMs: options.waitMs,
         });
         const browserExt = extractMarkdownFromHtml(rendered.html, {
           baseUrl: rendered.finalUrl,

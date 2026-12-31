@@ -116,7 +116,7 @@ export async function readUrl(
   try {
     const rendered = await session.renderPage(url, {
       timeoutMs: options.timeoutMs ?? 20_000,
-      waitMs: options.waitMs ?? 1_500,
+      waitMs: options.waitMs,
       waitFor: options.waitFor,
     });
     const browserExtracted = extractMarkdownFromHtml(rendered.html, {
@@ -221,7 +221,7 @@ export async function readMany(
 
         const rendered = await sharedSession.renderPage(url, {
           timeoutMs: options.timeoutMs ?? 20_000,
-          waitMs: options.waitMs ?? 1_500,
+          waitMs: options.waitMs,
           waitFor: options.waitFor,
         });
         const browserExtracted = extractMarkdownFromHtml(rendered.html, {
@@ -278,7 +278,7 @@ export async function inspectUrl(
   try {
     const rendered = await session.renderPage(url, {
       timeoutMs: options.timeoutMs ?? 20_000,
-      waitMs: options.waitMs ?? 1_500,
+      waitMs: options.waitMs,
       waitFor: options.waitFor,
     });
     const extracted = extractMarkdownFromHtml(rendered.html, {
