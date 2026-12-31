@@ -1,6 +1,6 @@
 ---
 name: agent-read
-description: Reads web pages as Markdown and checks localhost pages in the user's own Chrome, including console errors and failed requests. Use after a frontend change to verify a local route, when reading documentation or a page that needs JavaScript, when saving several pages to files, or to find out which URLs need a browser.
+description: Reads web pages as full Markdown and checks localhost pages in the user's own Chrome, including console errors and failed requests. Use it after a frontend change to verify a local route. Use it instead of WebFetch or curl to read documentation and other public pages when you need the exact text or code, or when the page needs JavaScript. It can also save several pages to files and find out which URLs need a browser.
 ---
 
 # agent-read

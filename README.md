@@ -1,6 +1,6 @@
 # agent-read
 
-Your coding agent edits a page and tells you it works. With `agent-read` it can open that page on `localhost` in the Chrome you already have, and read what a user would see together with the console errors and failed requests.
+Ask your coding agent whether the page it just changed works. With `agent-read` it opens that page on `localhost` in the Chrome you already have, and reads what a user would see together with the console errors and failed requests.
 
 It reads docs and other public pages as Markdown too. A plain HTTP request goes first, and Chrome starts only if the page needs JavaScript.
 
@@ -39,14 +39,14 @@ Here is the report for [a test page with two bugs](bench/broken-page.ts). It too
 
 ```markdown
 # Inspect: http://localhost:4317/pricing
-- Status: 200 | Engine: chrome (CDP) | Load: 483 ms | Tokens: ~31 (from ~267 raw HTML, -88%)
+- Status: 200 | Engine: chrome (CDP) | Load: 505 ms | Tokens: ~31 (from ~104 raw HTML, -70%)
 - Title: Pricing
 - Console errors: 3 | Failed requests: 1
 
 ## Console Errors
 - [error] PricingBanner: missing promo config
 - [error] Failed to load resource: the server responded with a status of 500 (Internal Server Error) (http://localhost:4317/api/plans)
-- [error] TypeError: Cannot read properties of undefined (reading 'map') (http://localhost:4317/pricing:9)
+- [error] TypeError: Cannot read properties of undefined (reading 'map') (http://localhost:4317/app.js:7)
 
 ## Failed Requests
 - HTTP 500 GET http://localhost:4317/api/plans [Fetch]
