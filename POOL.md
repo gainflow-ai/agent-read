@@ -4,6 +4,16 @@ Use a pool when multiple trusted tasks need public text or a local test fixture.
 
 Build from this checkout with `npm ci`. Node 20 or newer is required. Install Chrome locally for pages that need rendering.
 
+## Try a local burst
+
+From the repository root on macOS or Linux, run the following command after building.
+
+```sh
+node examples/parallel-reads.mjs 24 6
+```
+
+The example launches a separate CLI process per request. Each process reads one of the local test pages. The script checks the value loaded by JavaScript and counts calls to the local data endpoint. Both waves start a new reader. The second wave enables duplicate sharing. Clients that arrive after a read completes trigger a new fetch. The example uses no LLM or external site. Timing varies with local load and run order.
+
 ## Separate processes on macOS and Linux
 
 Start a reader and keep it running.
