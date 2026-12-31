@@ -18,7 +18,6 @@ const ALWAYS_STRIP_SELECTORS = [
 const BOILERPLATE_SELECTORS = [
   "nav",
   "footer",
-  "aside",
   "[role='navigation']",
   "[role='contentinfo']",
   "[role='complementary']",
@@ -120,6 +119,75 @@ function removeMatching(root: ParentNode, selectors: string[]): void {
   }
 }
 
+const CODE_BLOCK_TAGS = new Set(["DIV", "P", "LI", "TR", "OL", "UL", "TABLE", "TBODY"]);
+const CODE_LINE_CLASS_RE = /(?:^|\s)(?:line|token-line|ec-line|code-line)(?:\s|$)/;
+const LINE_NUMBER_CLASS_RE = /(?:^|\s)(?:lineno|linenos|line-number|linenumber)(?:\s|$)/;
+const CODE_LANGUAGE_RE = /(?:^|\s)(?:language|lang)-([\w+#-]+)/;
+
+/**
+ * Reads the text of a highlighted code block the way a browser lays it out.
+ * Many highlighters wrap each line in its own element and leave out the newline.
+ */
+function readCodeText(pre: Element): string {
+  let out = "";
+  const visit = (node: Node): void => {
+    if (node.nodeType === 3) {
+      out += node.textContent ?? "";
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const el = node as Element;
+    const className = el.getAttribute("class") ?? "";
+    if (el.nodeName === "BUTTON" || LINE_NUMBER_CLASS_RE.test(className)) return;
+    if (el.nodeName === "BR") {
+      out += "\n";
+      return;
+    }
+    const isLine = CODE_BLOCK_TAGS.has(el.nodeName) || CODE_LINE_CLASS_RE.test(className);
+    if (isLine && out && !out.endsWith("\n")) out += "\n";
+    const before = out.length;
+    for (const child of el.childNodes) visit(child);
+    // An empty line element is a blank line, unless the markup already has its newline.
+    if (isLine && out.length === before && !(el.nextSibling?.textContent ?? "").startsWith("\n")) {
+      out += "\n";
+    }
+  };
+  for (const child of pre.childNodes) visit(child);
+  return out.replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ").replace(/^\n+|\s+$/g, "");
+}
+
+/** Rewrites every <pre> to a plain <pre><code> so Turndown always emits a fenced block. */
+function normalizeCodeBlocks(document: Document): void {
+  // Type popups (Twoslash) sit inside <pre>, sometimes with a <pre> of their own.
+  removeMatching(document, ["pre [aria-hidden='true']"]);
+  for (const pre of document.querySelectorAll("pre")) {
+    if (pre.querySelector("pre")) continue;
+    const text = readCodeText(pre);
+    if (!text) continue;
+    const inner = pre.querySelector("code");
+    const language =
+      pre.getAttribute("data-language") ??
+      inner?.getAttribute("data-language") ??
+      CODE_LANGUAGE_RE.exec(
+        [pre, inner, pre.parentElement].map((el) => el?.getAttribute("class") ?? "").join(" "),
+      )?.[1];
+    const code = document.createElement("code");
+    if (language) code.setAttribute("class", `language-${language}`);
+    code.textContent = text;
+    pre.replaceChildren(code);
+  }
+}
+
+/** Drops asides that are mostly links (tables of contents, menus) and keeps notes, warnings and code. */
+function removeLinkAsides(root: ParentNode): void {
+  const textLength = (el: Element): number => (el.textContent ?? "").replace(/\s+/g, " ").trim().length;
+  for (const aside of root.querySelectorAll("aside")) {
+    let linkLength = 0;
+    for (const link of aside.querySelectorAll("a")) linkLength += textLength(link);
+    if (linkLength * 2 >= textLength(aside)) aside.remove();
+  }
+}
+
 function chooseContentRoot(document: Document, full: boolean): Element {
   const body = document.body ?? document.documentElement;
   if (full || !body) return body;
@@ -165,10 +233,12 @@ export function extractMarkdownFromHtml(
   const title = (document.querySelector("title")?.textContent ?? "").trim();
 
   removeMatching(document, ALWAYS_STRIP_SELECTORS);
+  normalizeCodeBlocks(document);
 
   const root = chooseContentRoot(document, full);
   if (root && !full) {
     removeMatching(root, BOILERPLATE_SELECTORS);
+    removeLinkAsides(root);
     for (const banner of root.querySelectorAll("[role='banner']")) {
       if (!banner.querySelector("h1")) {
         banner.remove();
@@ -191,7 +261,9 @@ export function extractMarkdownFromHtml(
   const mdChars = markdown.length;
   const mdTokens = estimateTokens(markdown);
   const savedPct =
-    rawTokens > 0 ? Math.max(0, Math.round(((rawTokens - mdTokens) / rawTokens) * 100)) : 0;
+    rawTokens > 0
+      ? Math.min(mdTokens > 0 ? 99 : 100, Math.max(0, Math.round(((rawTokens - mdTokens) / rawTokens) * 100)))
+      : 0;
 
   return {
     title,
