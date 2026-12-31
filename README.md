@@ -10,6 +10,8 @@ npx skills add gainflow-ai/agent-read
 
 This installs an Agent Skill that calls a small CLI. There is no account, API key or browser download, and the license is MIT.
 
+For parallel agents, the experimental [reader pool](POOL.md) shares a local Chrome process, limits active reads and can combine simultaneous requests for the same page. Build it from this checkout.
+
 ## Compared with WebFetch, curl and Playwright MCP
 
 We read the same 30 public pages with curl, Playwright MCP and `agent-read` on 31 December 2026.
