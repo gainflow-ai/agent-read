@@ -13,13 +13,13 @@ import type { EnginePreference, ReadOptions } from "./types.js";
 
 const VERSION = "0.1.0";
 
-const HELP = `agent-read v${VERSION} — Fast, token-lean web reader & localhost inspector for AI coding agents
+const HELP = `agent-read v${VERSION}: read web pages as Markdown and check localhost from a coding agent
 
 Usage:
   agent-read <url> [url2 ...] [options]         Read page(s) as clean Markdown (HTTP-first, auto-CDP fallback)
   agent-read read <url> [url2 ...] [options]    Explicit alias for reading page(s)
   agent-read inspect <url> [options]            Render via local CDP and report Markdown + console & network errors
-  agent-read audit <url|sitemap.xml|file> ...   Compare plain HTTP vs browser recall to see which URLs need JS
+  agent-read audit <url|sitemap.xml|file> ...   Compare plain HTTP with a browser to see which URLs need JS
   agent-read engines                            List local Chrome/Brave/Edge/Lightpanda/Moli binaries found
 
 Options:
@@ -28,7 +28,7 @@ Options:
   --browser                                     Skip HTTP check and render directly in local browser
   --cloud                                       Use Gainflow cloud API (requires GAINFLOW_API_KEY)
   --full                                        Keep nav/header/footer instead of narrowing to main content
-  --wait <ms>                                   Max post-load settle time for JS rendering (default: 1500)
+  --wait <ms>                                   Max wait after load for API calls to finish (default: 5000)
   --wait-for <selector>                         Wait until a CSS selector appears in the DOM (with --wait)
   --timeout <ms>                                Per-page timeout in ms (default: 15000 HTTP / 20000 browser)
   --max-chars <n>                               Truncate Markdown output after N characters

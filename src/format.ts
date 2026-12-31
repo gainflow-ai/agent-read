@@ -118,7 +118,7 @@ export function writeBatchToDir(results: ReadResult[], outDir: string): string {
     const filePath = path.join(outDir, fileName);
     fs.writeFileSync(filePath, formatReadWithHeader(res), "utf8");
     lines.push(
-      `| ${res.tier} | ${res.status ?? "err"} | ${res.elapsedMs} ms | ~${res.stats.mdTokens} | -${res.stats.savedPct}% | ${filePath} | ${res.url} |`,
+      `| ${res.tier} | ${res.status ?? "err"} | ${res.elapsedMs} ms | ~${res.stats.mdTokens} | ${res.stats.savedPct > 0 ? `-${res.stats.savedPct}%` : "0%"} | ${filePath} | ${res.url} |`,
     );
   });
   return lines.join("\n");

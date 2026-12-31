@@ -1,7 +1,7 @@
 {
   "name": "agent-read",
   "version": "0.1.0",
-  "description": "Fast, token-lean web reader, localhost inspector, and HTTP-vs-browser auditor for AI coding agents. HTTP-first with automatic raw-CDP fallback to your existing Chrome, Brave, Edge, or Lightpanda.",
+  "description": "Lets coding agents read web pages as Markdown and check localhost in the Chrome you already have, with console errors and failed requests.",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -37,7 +37,7 @@
     "localhost",
     "lightpanda",
     "chrome",
-    "token-efficiency"
+    "agent-tools"
   ],
   "repository": {
     "type": "git",

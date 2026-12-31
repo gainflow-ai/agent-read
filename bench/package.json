@@ -1,0 +1,14 @@
+{
+  "name": "agent-read-bench",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "bench": "node run.ts",
+    "broken-page": "node broken-page.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@playwright/mcp": "0.0.88"
+  }
+}
