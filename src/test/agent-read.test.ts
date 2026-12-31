@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import http from "node:http";
 import test from "node:test";
 import { detectAvailableBrowsers } from "../browser-discovery.js";
+import { LocalBrowserSession } from "../browser-session.js";
 import { computeRecall, extractMarkdownFromHtml } from "../extract.js";
 import { detectJsNeeded } from "../js-detector.js";
 import { auditUrls } from "../audit.js";
@@ -131,6 +133,15 @@ test("computeRecall measures token overlap accurately", () => {
   assert.equal(computeRecall("alpha beta gamma delta", "alpha beta gamma delta"), 1);
   assert.equal(computeRecall("alpha beta gamma delta", "alpha beta"), 0.5);
   assert.equal(computeRecall("alpha beta gamma delta", ""), 0);
+});
+
+test("closing a session does not fail when its temp folder cannot be removed", async (t) => {
+  t.mock.method(fs, "rmSync", () => {
+    throw Object.assign(new Error("ENOTEMPTY: directory not empty"), { code: "ENOTEMPTY" });
+  });
+  const session = new LocalBrowserSession({ engine: "chrome", label: "Chrome", binaryPath: "unused" });
+  Object.assign(session, { userDataDir: "/tmp/agent-read-test" });
+  await session.close();
 });
 
 test("end-to-end localhost read, SPA escalation, inspect, and audit", { timeout: 30_000 }, async (t) => {

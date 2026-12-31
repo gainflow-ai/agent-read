@@ -414,7 +414,13 @@ export class LocalBrowserSession {
       }
     }
     if (this.userDataDir) {
-      fs.rmSync(this.userDataDir, { recursive: true, force: true });
+      // Chrome's child processes can still write here for a moment after it exits.
+      // A leftover temp folder must not cost the user a page that was already read.
+      try {
+        fs.rmSync(this.userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      } catch {
+        // Left for the OS to clean up.
+      }
       this.userDataDir = null;
     }
   }
