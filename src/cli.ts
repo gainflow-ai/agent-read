@@ -1,14 +1,5 @@
 #!/usr/bin/env node
 import { detectAvailableBrowsers } from "./browser-discovery.js";
-import {
-  formatAuditReport,
-  formatInspectReport,
-  formatReadMetaLine,
-  formatReadWithHeader,
-  writeBatchToDir,
-} from "./format.js";
-import { auditUrls, loadAuditUrls } from "./audit.js";
-import { inspectUrl, readMany, readUrl } from "./pipeline.js";
 import type { EnginePreference, ReadOptions } from "./types.js";
 
 const VERSION = "0.1.0";
@@ -20,6 +11,9 @@ Usage:
   agent-read read <url> [url2 ...] [options]    Explicit alias for reading page(s)
   agent-read inspect <url> [options]            Render via local CDP and report Markdown + console & network errors
   agent-read audit <url|sitemap.xml|file> ...   Compare plain HTTP with a browser to see which URLs need JS
+  agent-read pool [-j N] [-d] [-b]            Stream JSON lines through one bounded reader. -d joins concurrent duplicates, -b forces Chrome.
+  agent-read share [-j N] [-d] [-b]           Serve trusted local readers on a private Unix socket
+  agent-read via <socket> <url>               Fetch text from a running share process
   agent-read engines                            List local Chrome/Brave/Edge/Lightpanda/Moli binaries found
 
 Options:
@@ -142,6 +136,58 @@ function normalizeUrl(raw: string): string {
 }
 
 async function main(): Promise<void> {
+  if (process.argv[2] === "via") {
+    const { readShared } = await import("./shared-reader.js");
+    if (process.argv.length !== 5)
+      throw new Error("Use agent-read via <socket> <url>");
+    const result = await readShared(
+      process.argv[3]!,
+      normalizeUrl(process.argv[4]!),
+    );
+    if (
+      !result.status ||
+      result.status >= 400 ||
+      result.state === "uncertain"
+    ) {
+      process.stderr.write(
+        `Read incomplete (HTTP ${result.status}, ${result.state})\n`,
+      );
+      process.exitCode = 1;
+    }
+    process.stdout.write(result.text + "\n");
+    return;
+  }
+  if (process.argv[2] === "pool" || process.argv[2] === "share") {
+    const { servePool } = await import("./pool-stdio.js");
+    const options: import("./reader-pool.js").PoolOptions = {};
+    const args = process.argv.slice(3);
+    for (let i = 0; i < args.length; i++) {
+      const arg = args[i];
+      if (arg === "-j") options.concurrency = Number(args[++i]);
+      else if (arg === "-d") options.coalesce = true;
+      else if (arg === "-b") options.browser = true;
+      else if (arg === "-h") {
+        process.stdout.write(HELP);
+        return;
+      } else throw new Error("Use agent-read pool [-j N] [-d] [-b]");
+    }
+    if (process.argv[2] === "share") {
+      const { shareReader } = await import("./shared-reader.js");
+      const server = await shareReader(options);
+      const stop = () => {
+        void server.close().catch((err: unknown) => {
+          console.error(err);
+          process.exitCode = 1;
+        });
+      };
+      process.once("SIGINT", stop);
+      process.once("SIGTERM", stop);
+      process.stdout.write(server.path + "\n");
+      return;
+    }
+    await servePool(options);
+    return;
+  }
   const args = parseArgs(process.argv.slice(2));
 
   if (args.command === "help") {
@@ -176,6 +222,15 @@ async function main(): Promise<void> {
     return;
   }
 
+  const { auditUrls, loadAuditUrls } = await import("./audit.js");
+  const { inspectUrl, readMany, readUrl } = await import("./pipeline.js");
+  const {
+    formatAuditReport,
+    formatInspectReport,
+    formatReadMetaLine,
+    formatReadWithHeader,
+    writeBatchToDir,
+  } = await import("./format.js");
   const opts: ReadOptions = {
     engine: args.engine,
     httpOnly: args.httpOnly,

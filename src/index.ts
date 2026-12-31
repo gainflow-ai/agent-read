@@ -28,3 +28,6 @@ export type {
   ReadResult,
   TokenStats,
 } from "./types.js";
+
+export { ReaderPool, type PoolOptions, type PoolResult } from "./reader-pool.js";
+export { shareReader, readShared } from "./shared-reader.js";

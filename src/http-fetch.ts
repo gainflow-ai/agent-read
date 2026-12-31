@@ -13,7 +13,7 @@ export interface HttpFetchResponse {
 
 export async function fetchHttp(
   url: string,
-  options: { timeoutMs?: number; userAgent?: string } = {},
+  options: { timeoutMs?: number; userAgent?: string; preferHtml?: boolean } = {},
 ): Promise<HttpFetchResponse> {
   const timeoutMs = options.timeoutMs ?? 15_000;
   const userAgent = options.userAgent ?? DEFAULT_UA;
@@ -26,8 +26,9 @@ export async function fetchHttp(
       signal: AbortSignal.timeout(timeoutMs),
       headers: {
         "User-Agent": userAgent,
-        Accept:
-          "text/markdown, text/html;q=0.95, application/xhtml+xml;q=0.9, application/json;q=0.8, text/plain;q=0.8, */*;q=0.5",
+        Accept: options.preferHtml
+          ? "text/html, application/xhtml+xml;q=0.9, */*;q=0.5"
+          : "text/markdown, text/html;q=0.95, application/xhtml+xml;q=0.9, application/json;q=0.8, text/plain;q=0.8, */*;q=0.5",
         "Accept-Language": "en-US,en;q=0.9",
       },
     });

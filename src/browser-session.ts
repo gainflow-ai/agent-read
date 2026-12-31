@@ -1,3 +1,4 @@
+import { settledText, type ReadyHint, type TextSnapshot } from "./ready.js";
 import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
@@ -11,6 +12,7 @@ export interface BrowserRenderResult {
   title: string;
   status: number | null;
   html: string;
+  snapshot?: TextSnapshot;
   elapsedMs: number;
   consoleErrors: ConsoleEntry[];
   failedRequests: FailedRequest[];
@@ -150,7 +152,12 @@ export class LocalBrowserSession {
 
   async renderPage(
     url: string,
-    options: { timeoutMs?: number; waitMs?: number; waitFor?: string } = {},
+    options: {
+      timeoutMs?: number;
+      waitMs?: number;
+      waitFor?: string;
+      textHint?: ReadyHint | null;
+    } = {},
   ): Promise<BrowserRenderResult> {
     if (!this.proc || !this.wsUrl) await this.start();
     const timeoutMs = options.timeoutMs ?? 20_000;
@@ -211,8 +218,10 @@ export class LocalBrowserSession {
         resolveLoad = r;
       });
 
+      const loadEvent =
+        options.textHint === undefined ? "Page.loadEventFired" : "Page.domContentEventFired";
       unsubs.push(
-        client.on("Page.loadEventFired", (_p, sid) => {
+        client.on(loadEvent, (_p, sid) => {
           if (sid === sessionId) {
             lastActivity = Date.now();
             resolveLoad();
@@ -329,6 +338,27 @@ export class LocalBrowserSession {
         ]);
       } finally {
         if (loadTimer) clearTimeout(loadTimer);
+      }
+
+      if (options.textHint !== undefined) {
+        const budget = Math.max(0, Math.min(waitMs, timeoutMs - (performance.now() - t0)));
+        if (!sessionId) throw new Error("Missing CDP session");
+        const snapshot = await settledText(client, sessionId, options.textHint, budget, () =>
+          [...inflight].some((id) => {
+            const type = reqMeta.get(id)?.resourceType;
+            return type === "XHR" || type === "Fetch";
+          }),
+        );
+        return {
+          finalUrl: snapshot.href,
+          title: snapshot.title,
+          status: docStatus,
+          html: "",
+          snapshot,
+          elapsedMs: Math.round(performance.now() - t0),
+          consoleErrors: [],
+          failedRequests: [],
+        };
       }
 
       // Wait for an explicit CSS selector if requested, otherwise settle briefly on network idle.
