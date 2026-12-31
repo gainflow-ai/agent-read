@@ -144,7 +144,15 @@ test("closing a session does not fail when its temp folder cannot be removed", a
   await session.close();
 });
 
-test("end-to-end localhost read, SPA escalation, inspect, and audit", { timeout: 30_000 }, async (t) => {
+test("a browser that exits at once fails right away with its exit code", async () => {
+  const session = new LocalBrowserSession({ engine: "chrome", label: "Chrome", binaryPath: process.execPath });
+  const startedAt = Date.now();
+  // Node rejects Chrome's flags and exits, like a broken browser install.
+  await assert.rejects(session.start(), /exited with code \d+ before it was ready/);
+  assert.ok(Date.now() - startedAt < 5_000);
+});
+
+test("end-to-end localhost read, SPA escalation, inspect, and audit", { timeout: 90_000 }, async (t) => {
   const browsers = detectAvailableBrowsers();
   if (browsers.length === 0) {
     t.skip("No local browser available in this environment");

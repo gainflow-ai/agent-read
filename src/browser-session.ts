@@ -17,6 +17,8 @@ export interface BrowserRenderResult {
 }
 
 const DEFAULT_SETTLE_MS = 5_000;
+// The first Chrome start on a fresh Linux machine took 6 to 18 s on GitHub runners; later ones about 0.2 s.
+const BROWSER_START_TIMEOUT_MS = 30_000;
 
 function getFreePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -35,9 +37,16 @@ function getFreePort(): Promise<number> {
   });
 }
 
-async function waitForWsEndpoint(port: number, engine: DetectedBrowser["engine"], timeoutMs = 10_000): Promise<string> {
-  const deadline = Date.now() + timeoutMs;
+async function waitForWsEndpoint(
+  port: number,
+  engine: DetectedBrowser["engine"],
+  proc: ChildProcess,
+): Promise<string> {
+  const deadline = Date.now() + BROWSER_START_TIMEOUT_MS;
   while (Date.now() < deadline) {
+    if (proc.exitCode !== null || proc.signalCode !== null) {
+      throw new Error(`Browser (${engine}) exited with code ${proc.exitCode ?? proc.signalCode} before it was ready`);
+    }
     try {
       const res = await fetch(`http://127.0.0.1:${port}/json/version`, {
         signal: AbortSignal.timeout(1_000),
@@ -60,7 +69,7 @@ async function waitForWsEndpoint(port: number, engine: DetectedBrowser["engine"]
     }
     await new Promise((r) => setTimeout(r, 80));
   }
-  throw new Error(`Browser (${engine}) did not open CDP port ${port} within ${timeoutMs}ms`);
+  throw new Error(`Browser (${engine}) did not open CDP port ${port} within ${BROWSER_START_TIMEOUT_MS}ms`);
 }
 
 function buildSpawnArgs(browser: DetectedBrowser, port: number, userDataDir: string): string[] {
@@ -128,7 +137,7 @@ export class LocalBrowserSession {
     });
 
     try {
-      this.wsUrl = await waitForWsEndpoint(port, this.browser.engine, 12_000);
+      this.wsUrl = await waitForWsEndpoint(port, this.browser.engine, this.proc);
       if (this.browser.engine !== "lightpanda") {
         this.client = await CdpClient.connect(this.wsUrl);
       }
